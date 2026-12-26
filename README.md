@@ -1,6 +1,7 @@
 # DX LOSEHU133
 
-**这是一个主要由 ChatGPT 辅助开发的项目。** DoraIX 提出需求、选择功能取舍，并完成真机刷写与测试；ChatGPT 辅助完成代码实现、移植、测试和文档。AI 参与不代表 OpenAI 对本项目背书或提供保证。上游代码及第三方组件仍归各自作者所有。
+**这是一个由 ChatGPT 开发的项目。**
+ChatGPT 完成代码实现、移植、测试和文档。AI 参与不代表 OpenAI 对本项目背书或提供保证。上游代码及第三方组件仍归各自作者所有。
 
 基于 [LOSEHU](https://github.com/losehu/uv-k5-firmware-custom) **0.13.3** 的非官方衍生固件，适用于老款 UV-K5、原容量 8 KiB EEPROM，无需硬件改装。
 
