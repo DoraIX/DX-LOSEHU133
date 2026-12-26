@@ -1,3 +1,6 @@
+/* DX LOSEHU133 modification (2026-12-26): ChatGPT-assisted RAW DCS
+ * learning/channel persistence integration; maintained/tested by DoraIX.
+ * Original copyright and license notices are retained below. */
 /* Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
  *
@@ -46,6 +49,9 @@
 #include "misc.h"
 #include "radio.h"
 #include "settings.h"
+#ifdef ENABLE_RAW_DCS
+#include "app/raw_dcs.h"
+#endif
 #include "ui/status.h"
 #include "ui/ui.h"
 
@@ -76,6 +82,10 @@ void FUNCTION_Init(void)
     gEndOfRxDetectedMaybe              = false;
 
     gCurrentCodeType = (gRxVfo->Modulation != MODULATION_FM) ? CODE_TYPE_OFF : gRxVfo->pRX->CodeType;
+#ifdef ENABLE_RAW_DCS
+    if (gDcsLearn.active)
+        gCurrentCodeType = CODE_TYPE_OFF;
+#endif
 
 #ifdef ENABLE_VOX
     g_VOX_Lost     = false;
@@ -198,6 +208,13 @@ void FUNCTION_Transmit() {
 
     // turn the RED LED on
     BK4819_ToggleGpioOut(BK4819_GPIO5_PIN1_RED, true);
+#ifdef ENABLE_RAW_DCS
+    if (gRawTransmitting) {
+        BK4819_DisableScramble();
+        BACKLIGHT_TurnOn();
+        return; /* Only RAW: no PTT-ID, MDC head or DTMF reply overwrite. */
+    }
+#endif
 
     DTMF_Reply();
 #ifdef ENABLE_MDC1200

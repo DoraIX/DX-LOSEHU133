@@ -8,6 +8,7 @@ ENABLE_CLANG                  ?= 0
 ENABLE_SWD                    ?= 1
 ENABLE_OVERLAY                ?= 0
 ENABLE_LTO                    ?= 1
+ENABLE_RAW_DCS                ?= 0
 
 # ---- STOCK QUANSHENG FERATURES ----
 ENABLE_UART                   ?= 1
@@ -113,7 +114,17 @@ ifeq ($(ENABLE_FMRADIO),1)
 endif
 
 
+ifeq ($(ENABLE_RAW_DCS),1)
+ifneq ($(ENABLE_CHINESE_FULL)$(ENABLE_ENGLISH),00)
+$(error DX RAW supports the stock-EEPROM plain Chinese LOSEHU133 variant only)
+endif
+PACKED_FILE_SUFFIX := DX-LOSEHU133
+endif
+# DX LOSEHU133 modification (2026-12-26): ChatGPT-assisted RAW build selection.
 CFLAGS =
+ifeq ($(ENABLE_RAW_DCS),1)
+CFLAGS += -DENABLE_RAW_DCS
+endif
 
 
 ifeq ($(ENABLE_MDC1200),0)
@@ -229,6 +240,9 @@ ifeq ($(ENABLE_SPECTRUM), 1)
 OBJS += app/spectrum.o
 endif
 OBJS += app/scanner.o
+ifeq ($(ENABLE_RAW_DCS),1)
+OBJS += app/dcs_learn.o app/raw_dcs.o app/raw_dcs_storage.o driver/bk4819_raw.o
+endif
 ifeq ($(ENABLE_UART),1)
 	OBJS += app/uart.o
 endif

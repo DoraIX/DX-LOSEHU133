@@ -1,3 +1,6 @@
+/* DX LOSEHU133 modification (2026-12-26): ChatGPT-assisted RAW DCS
+ * learning/channel persistence integration; maintained/tested by DoraIX.
+ * Original copyright and license notices are retained below. */
 /* Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
  *
@@ -130,6 +133,11 @@ typedef struct VFO_Info_t
     uint8_t        Compander;
 
     char           Name[16];
+#ifdef ENABLE_RAW_DCS
+    /* RAM extension only; serialized explicitly, never a struct EEPROM dump. */
+    uint32_t RawCode;
+    uint32_t RawFrequency;
+#endif
 } VFO_Info_t;
 
 // Settings of the main VFO that is selected by the user

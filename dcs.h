@@ -1,3 +1,6 @@
+/* DX LOSEHU133 modification (2026-12-26): ChatGPT-assisted RAW DCS
+ * learning/channel persistence integration; maintained/tested by DoraIX.
+ * Original copyright and license notices are retained below. */
 /* Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
  *
@@ -25,6 +28,9 @@ enum DCS_CodeType_t
 	CODE_TYPE_CONTINUOUS_TONE,
 	CODE_TYPE_DIGITAL,
 	CODE_TYPE_REVERSE_DIGITAL
+#ifdef ENABLE_RAW_DCS
+    , CODE_TYPE_RAW_DIGITAL
+#endif
 };
 
 typedef enum DCS_CodeType_t DCS_CodeType_t;

@@ -1,3 +1,6 @@
+/* DX LOSEHU133 modification (2026-12-26): ChatGPT-assisted RAW DCS
+ * learning/channel persistence integration; maintained/tested by DoraIX.
+ * Original copyright and license notices are retained below. */
 /* Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
  *
@@ -38,6 +41,9 @@
 #include "misc.h"
 #include "radio.h"
 #include "settings.h"
+#ifdef ENABLE_RAW_DCS
+#include "app/raw_dcs.h"
+#endif
 #include "ui/menu.h"
 
 #ifdef ENABLE_MESSENGER
@@ -272,6 +278,11 @@ void RADIO_ConfigureChannel(const unsigned int VFO, const unsigned int configure
 
         tmp = data[1];
         switch (pVfo->freq_config_TX.CodeType) {
+#ifdef ENABLE_RAW_DCS
+            case CODE_TYPE_RAW_DIGITAL:
+                tmp = 0;
+                break;
+#endif
             default:
             case CODE_TYPE_OFF:
                 pVfo->freq_config_TX.CodeType = CODE_TYPE_OFF;
@@ -332,6 +343,9 @@ void RADIO_ConfigureChannel(const unsigned int VFO, const unsigned int configure
         if (info.Offset >= _1GHz_in_KHz)
             info.Offset = _1GHz_in_KHz / 100;
         pVfo->TX_OFFSET_FREQUENCY = info.Offset;
+#ifdef ENABLE_RAW_DCS
+        RAW_LoadChannel(channel, pVfo);
+#endif
 
         // ***************
     }
@@ -638,6 +652,9 @@ void RADIO_SetupRegisters(bool switchToForeground) {
     {
         if (gRxVfo->Modulation == MODULATION_FM) {    // FM
             uint8_t CodeType = gRxVfo->pRX->CodeType;
+#ifdef ENABLE_RAW_DCS
+            if (gDcsLearn.active) CodeType = CODE_TYPE_OFF;
+#endif
             uint8_t Code = gRxVfo->pRX->Code;
 
             switch (CodeType) {
@@ -691,7 +708,11 @@ void RADIO_SetupRegisters(bool switchToForeground) {
                     break;
             }
 
-            if (gRxVfo->SCRAMBLING_TYPE > 0 && gSetting_ScrambleEnable)
+            if (gRxVfo->SCRAMBLING_TYPE > 0 && gSetting_ScrambleEnable
+#ifdef ENABLE_RAW_DCS
+                && !gDcsLearn.active
+#endif
+            )
                 BK4819_EnableScramble(gRxVfo->SCRAMBLING_TYPE - 1);
             else
                 BK4819_DisableScramble();
@@ -711,6 +732,9 @@ void RADIO_SetupRegisters(bool switchToForeground) {
 
 #ifdef ENABLE_VOX
     if (gEeprom.VOX_SWITCH  && gCurrentVfo->Modulation == MODULATION_FM
+#ifdef ENABLE_RAW_DCS
+        && !gDcsLearn.active && gTxVfo->freq_config_TX.CodeType != CODE_TYPE_RAW_DIGITAL
+#endif
 #ifdef ENABLE_NOAA
         && !IS_NOAA_CHANNEL(gCurrentVfo->CHANNEL_SAVE)
 #endif
@@ -727,7 +751,11 @@ void RADIO_SetupRegisters(bool switchToForeground) {
         BK4819_DisableVox();
     }
     // RX expander
-    BK4819_SetCompander((gRxVfo->Modulation == MODULATION_FM && gRxVfo->Compander >= 2) ? gRxVfo->Compander : 0);
+    BK4819_SetCompander((gRxVfo->Modulation == MODULATION_FM && gRxVfo->Compander >= 2)
+#ifdef ENABLE_RAW_DCS
+        && !gDcsLearn.active
+#endif
+        ? gRxVfo->Compander : 0);
 
     BK4819_EnableDTMF();
     InterruptMask |= BK4819_REG_3F_DTMF_5TONE_FOUND;
@@ -737,6 +765,9 @@ void RADIO_SetupRegisters(bool switchToForeground) {
     //OK?
 #if defined(ENABLE_MESSENGER) || defined(ENABLE_MDC1200)
     enable_msg_rx(true);
+#ifdef ENABLE_RAW_DCS
+    if (gDcsLearn.active) enable_msg_rx(false);
+#endif
 #endif
 #ifdef ENABLE_MESSENGER
     InterruptMask |= BK4819_REG_3F_FSK_RX_SYNC | BK4819_REG_3F_FSK_RX_FINISHED | BK4819_REG_3F_FSK_FIFO_ALMOST_FULL | BK4819_REG_3F_FSK_TX_FINISHED;
@@ -828,9 +859,18 @@ void RADIO_SetTxParameters(void) {
 
     // TX compressor
     BK4819_SetCompander((gRxVfo->Modulation == MODULATION_FM && (gRxVfo->Compander == 1 || gRxVfo->Compander >= 3))
+#ifdef ENABLE_RAW_DCS
+                        && !gRawTransmitting
+#endif
                         ? gRxVfo->Compander : 0);
 
     BK4819_PrepareTransmit();
+#ifdef ENABLE_RAW_DCS
+    if (gRawTransmitting) {
+        const uint32_t code = gDcsLearn.active ? gDcsLearn.lockedKey : gCurrentVfo->RawCode;
+        BK4819_SetCDCSSRawWord(code & 0xffffffu, (code & 0x1000000u) != 0);
+    }
+#endif
 
     SYSTEM_DelayMs(10);
 
@@ -844,6 +884,9 @@ void RADIO_SetTxParameters(void) {
 
     SYSTEM_DelayMs(10);
 
+#ifdef ENABLE_RAW_DCS
+    if (gRawTransmitting) return;
+#endif
     switch (gCurrentVfo->pTX->CodeType) {
         default:
         case CODE_TYPE_OFF:
@@ -967,6 +1010,10 @@ void RADIO_PrepareTX(void) {
     }
 
     RADIO_SelectCurrentVfo();
+#ifdef ENABLE_RAW_DCS
+    const bool raw = RAW_IsTarget();
+    if (raw) gRawBlock = NULL;
+#endif
     if (TX_freq_check(gCurrentVfo->pTX->Frequency) != 0
 #if defined(ENABLE_ALARM) || defined(ENABLE_TX1750)
         && gAlarmState != ALARM_STATE_SITE_ALARM
@@ -994,7 +1041,18 @@ void RADIO_PrepareTX(void) {
     }
 #endif
 
+#ifdef ENABLE_RAW_DCS
+    if (State == VFO_STATE_NORMAL && raw && (gRawBlock = RAW_TxBlock()) != NULL)
+        State = VFO_STATE_TX_DISABLE;
+#endif
     if (State != VFO_STATE_NORMAL) {
+#ifdef ENABLE_RAW_DCS
+        if (raw && !gRawBlock)
+            gRawBlock = State == VFO_STATE_BUSY ? "BUSY" :
+                State == VFO_STATE_BAT_LOW ? "BAT LOW" :
+                State == VFO_STATE_VOLTAGE_HIGH ? "BAT HIGH" :
+                SerialConfigInProgress() ? "SERIAL" : "FREQ/MODE";
+#endif
         // TX not allowed
         RADIO_SetVfoState(State);
 
@@ -1028,6 +1086,18 @@ void RADIO_PrepareTX(void) {
     }
 #endif
 
+#ifdef ENABLE_RAW_DCS
+    if (raw) {
+        gRawTransmitting = true;
+        gDTMF_ReplyState = DTMF_REPLY_NONE;
+        if (gDcsLearn.active) {
+            const uint8_t savedPower = gCurrentVfo->OUTPUT_POWER;
+            gCurrentVfo->OUTPUT_POWER = OUTPUT_POWER_LOW;
+            RADIO_ConfigureSquelchAndOutputPower(gCurrentVfo);
+            gCurrentVfo->OUTPUT_POWER = savedPower;
+        }
+    }
+#endif
     FUNCTION_Select(FUNCTION_TRANSMIT);
 
     gTxTimerCountdown_500ms = 0;            // no timeout
@@ -1044,6 +1114,9 @@ void RADIO_PrepareTX(void) {
             gTxTimerCountdown_500ms = 120 * 15;  // 15 minutes
     }
     gTxTimeoutReached = false;
+#ifdef ENABLE_RAW_DCS
+    if (raw && gDcsLearn.active) gTxTimerCountdown_500ms = 20;
+#endif
 
     gRTTECountdown_10ms = 0;
 

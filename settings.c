@@ -1,3 +1,6 @@
+/* DX LOSEHU133 modification (2026-12-26): ChatGPT-assisted RAW DCS
+ * learning/channel persistence integration; maintained/tested by DoraIX.
+ * Original copyright and license notices are retained below. */
 /* Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
  *
@@ -24,6 +27,9 @@
 #include "driver/eeprom.h"
 #include "misc.h"
 #include "settings.h"
+#ifdef ENABLE_RAW_DCS
+#include "app/raw_dcs.h"
+#endif
 #include "ui/menu.h"
 
 static const uint32_t gDefaultFrequencyTable[] =
@@ -650,6 +656,21 @@ void SETTINGS_SaveSettings(void)
 
 void SETTINGS_SaveChannel(uint8_t Channel, uint8_t VFO, const VFO_Info_t *pVFO, uint8_t Mode)
 {
+#ifdef ENABLE_RAW_DCS
+    if (IS_MR_CHANNEL(Channel) && Mode == 1) {
+        uint8_t types;
+        EEPROM_ReadBuffer(Channel * 16u + 10u, &types, 1);
+        if (pVFO->freq_config_TX.CodeType == CODE_TYPE_RAW_DIGITAL ||
+            (types >> 4) == CODE_TYPE_RAW_DIGITAL)
+            Mode = 2; /* RAW edits/removal must update the bound extension too. */
+    }
+    if (pVFO->freq_config_TX.CodeType == CODE_TYPE_RAW_DIGITAL &&
+        (!IS_MR_CHANNEL(Channel) || !pVFO->RawCode ||
+         pVFO->RawFrequency != pVFO->freq_config_RX.Frequency)) {
+        gRawBlock = "RAW DATA/CH";
+        return;
+    }
+#endif
 #ifdef ENABLE_NOAA
     if (IS_NOAA_CHANNEL(Channel))
 		return;
@@ -704,6 +725,10 @@ void SETTINGS_SaveChannel(uint8_t Channel, uint8_t VFO, const VFO_Info_t *pVFO, 
 			}
 #endif
         }
+#ifdef ENABLE_RAW_DCS
+        if (IS_MR_CHANNEL(Channel) && !RAW_SaveChannel(Channel, pVFO))
+            gRawBlock = "SAVE ERROR";
+#endif
     }
 
 }
@@ -723,6 +748,12 @@ void SETTINGS_SaveChannelName(uint8_t channel, const char * name)
     uint16_t offset = channel * 16;
     uint8_t buf[16] = {0};
     memcpy(buf, name, MIN(( int)strlen(name), MAX_EDIT_INDEX));
+#ifdef ENABLE_RAW_DCS
+    uint8_t types;
+    EEPROM_ReadBuffer(channel * 16u + 10u, &types, 1);
+    if ((types >> 4) == CODE_TYPE_RAW_DIGITAL && RADIO_CheckValidChannel(channel, false, 0))
+        EEPROM_ReadBuffer(0x0f5au + offset, buf + 10, 6);
+#endif
     EEPROM_WriteBuffer(0x0F50 + offset, buf,8);
     EEPROM_WriteBuffer(0x0F58 + offset, buf + 8,8);
 }

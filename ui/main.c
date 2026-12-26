@@ -1,3 +1,6 @@
+/* DX LOSEHU133 modification (2026-12-26): ChatGPT-assisted RAW DCS
+ * learning/channel persistence integration; maintained/tested by DoraIX.
+ * Original copyright and license notices are retained below. */
 /* Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
  *
@@ -760,7 +763,16 @@ void UI_DisplayMain(void) {
             case MODULATION_FM: {
                 const FREQ_Config_t *pConfig = (mode == VFO_MODE_TX) ? vfoInfo->pTX : vfoInfo->pRX;
                 const unsigned int code_type = pConfig->CodeType;
-                const char *code_list[] = {"", "CT", "DCS", "DCR"};
+                const char *code_list[] = {"", "CT", "DCS", "DCR"
+#ifdef ENABLE_RAW_DCS
+                    , "RAW"
+#endif
+                };
+#ifdef ENABLE_RAW_DCS
+                if (vfoInfo->freq_config_TX.CodeType == CODE_TYPE_RAW_DIGITAL)
+                    s = vfoInfo->RawCode ? "RAW" : "ERR";
+                else
+#endif
                 //   UART_Send((uint8_t*)&code_type,1);
                 if (code_type < ARRAY_SIZE(code_list))
                     s = code_list[code_type];

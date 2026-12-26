@@ -4,3 +4,7 @@ firmware
 /firmware.packed.bin
 /firmware.bin
 /compiled-firmware
+
+# DX LOSEHU133 generated build/test outputs; publish firmware via Releases.
+/DX-LOSEHU133.bin
+__pycache__/

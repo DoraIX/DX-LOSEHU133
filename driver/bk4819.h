@@ -1,3 +1,6 @@
+/* DX LOSEHU133 modification (2026-12-26): ChatGPT-assisted RAW DCS
+ * learning/channel persistence integration; maintained/tested by DoraIX.
+ * Original copyright and license notices are retained below. */
 /* Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
  *
@@ -21,6 +24,9 @@
 #include <stdint.h>
 
 #include "driver/bk4819-regs.h"
+#ifdef ENABLE_RAW_DCS
+bool BK4819_SetCDCSSRawWord(uint32_t codeword, bool is24bit);
+#endif
 
 enum BK4819_AF_Type_t
 {

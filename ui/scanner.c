@@ -1,3 +1,6 @@
+/* DX LOSEHU133 modification (2026-12-26): ChatGPT-assisted RAW DCS
+ * learning/channel persistence integration; maintained/tested by DoraIX.
+ * Original copyright and license notices are retained below. */
 /* Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
  *
@@ -17,6 +20,9 @@
 #include <stdbool.h>
 #include <string.h>
 #include "app/scanner.h"
+#ifdef ENABLE_RAW_DCS
+#include "app/raw_dcs.h"
+#endif
 #include "dcs.h"
 #include "driver/eeprom.h"
 #include "driver/st7565.h"
@@ -26,6 +32,12 @@
 #include "ui/scanner.h"
 
 void UI_DisplayScanner(void) {
+#ifdef ENABLE_RAW_DCS
+    if (gDcsLearn.active) {
+        RAW_Display();
+        return;
+    }
+#endif
     char String[16] = {0};
     char *pPrintStr = String;
     bool bCentered;
@@ -123,5 +135,9 @@ void UI_DisplayScanner(void) {
 
     }
     UI_PrintStringSmall(pPrintStr, Start, bCentered ? 127 : 0, 5);
+#ifdef ENABLE_RAW_DCS
+    if (gScanSingleFrequency && gScannerSaveState == SCAN_SAVE_NO_PROMPT)
+        UI_PrintStringSmall("#:RAW", 80, 0, 6);
+#endif
     ST7565_BlitFullScreen();
 }

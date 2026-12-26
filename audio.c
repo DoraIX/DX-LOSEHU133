@@ -1,3 +1,6 @@
+/* DX LOSEHU133 modification (2026-12-26): ChatGPT-assisted RAW DCS
+ * learning/channel persistence integration; maintained/tested by DoraIX.
+ * Original copyright and license notices are retained below. */
 /* Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
  *
@@ -32,12 +35,19 @@
 #include "functions.h"
 #include "misc.h"
 #include "settings.h"
+#ifdef ENABLE_RAW_DCS
+#include "app/raw_dcs.h"
+#endif
 #include "ui/ui.h"
 
 
 BEEP_Type_t gBeepToPlay = BEEP_NONE;
 
 void AUDIO_PlayBeep(BEEP_Type_t Beep) {
+#ifdef ENABLE_RAW_DCS
+    if ((gDcsLearn.active && !gDcsLearn.locked) || gRawTransmitting)
+        return;
+#endif
 
     if (Beep != BEEP_880HZ_60MS_TRIPLE_BEEP &&
         Beep != BEEP_500HZ_60MS_DOUBLE_BEEP &&

@@ -1,3 +1,6 @@
+/* DX LOSEHU133 modification (2026-12-26): ChatGPT-assisted RAW DCS
+ * learning/channel persistence integration; maintained/tested by DoraIX.
+ * Original copyright and license notices are retained below. */
 /* Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
  *
@@ -19,6 +22,9 @@
 #include "app/generic.h"
 #include "app/menu.h"
 #include "app/scanner.h"
+#ifdef ENABLE_RAW_DCS
+#include "app/raw_dcs.h"
+#endif
 #include "audio.h"
 #include "driver/bk4819.h"
 #include "frequencies.h"
@@ -247,6 +253,17 @@ static void SCANNER_Key_UP_DOWN(bool bKeyPressed, bool pKeyHeld, int8_t Directio
 }
 
 void SCANNER_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld) {
+#ifdef ENABLE_RAW_DCS
+    if (gDcsLearn.active) {
+        RAW_ProcessKeys(Key, bKeyPressed, bKeyHeld);
+        return;
+    }
+    if (Key == KEY_F && bKeyPressed && !bKeyHeld && gScanSingleFrequency &&
+        gScannerSaveState == SCAN_SAVE_NO_PROMPT && !gCssBackgroundScan) {
+        RAW_Start();
+        return;
+    }
+#endif
     switch (Key) {
         case KEY_0:
         case KEY_1:
@@ -286,6 +303,9 @@ void SCANNER_ProcessKeys(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld) {
 }
 
 void SCANNER_Start(bool singleFreq) {
+#ifdef ENABLE_RAW_DCS
+    RAW_Clear();
+#endif
     gScanSingleFrequency = singleFreq;
     gMonitor = false;
 
@@ -359,6 +379,9 @@ void SCANNER_Start(bool singleFreq) {
 }
 
 void SCANNER_Stop(void) {
+#ifdef ENABLE_RAW_DCS
+    RAW_Clear();
+#endif
     if (SCANNER_IsScanning()) {
         gEeprom.CROSS_BAND_RX_TX = gBackup_CROSS_BAND_RX_TX;
         gVfoConfigureMode = VFO_CONFIGURE_RELOAD;
@@ -374,6 +397,12 @@ void SCANNER_Stop(void) {
 }
 
 void SCANNER_TimeSlice10ms(void) {
+#ifdef ENABLE_RAW_DCS
+    if (gDcsLearn.active) {
+        RAW_TimeSlice10ms();
+        return;
+    }
+#endif
     if (!SCANNER_IsScanning())
         return;
 

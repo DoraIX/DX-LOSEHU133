@@ -1,3 +1,6 @@
+/* DX LOSEHU133 modification (2026-12-26): ChatGPT-assisted RAW DCS
+ * learning/channel persistence integration; maintained/tested by DoraIX.
+ * Original copyright and license notices are retained below. */
 /* Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
  *
@@ -512,6 +515,11 @@ void MENU_AcceptSetting(void) {
         }
         case MENU_T_CTCS:
             pConfig = &gTxVfo->freq_config_TX;
+#ifdef ENABLE_RAW_DCS
+            /* Explicit TX CTCSS OFF also exits the independent RAW mode. */
+            if (pConfig->CodeType == CODE_TYPE_RAW_DIGITAL && gSubMenuSelection == 0)
+                pConfig->CodeType = CODE_TYPE_CONTINUOUS_TONE;
+#endif
             [[fallthrough]];
         case MENU_R_CTCS: {
             if (gSubMenuSelection == 0) {

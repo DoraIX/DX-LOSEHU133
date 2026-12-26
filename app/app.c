@@ -1,3 +1,6 @@
+/* DX LOSEHU133 modification (2026-12-26): ChatGPT-assisted RAW DCS
+ * learning/channel persistence integration; maintained/tested by DoraIX.
+ * Original copyright and license notices are retained below. */
 /* Copyright 2023 Dual Tachyon
  * https://github.com/DualTachyon
  *
@@ -71,6 +74,9 @@
 #include "misc.h"
 #include "radio.h"
 #include "settings.h"
+#ifdef ENABLE_RAW_DCS
+#include "app/raw_dcs.h"
+#endif
 
 #if defined(ENABLE_OVERLAY)
 #include "sram-overlay.h"
@@ -424,6 +430,10 @@ static void (*HandleFunction_fn_table[])(void) = {
 static_assert(ARRAY_SIZE(HandleFunction_fn_table) == FUNCTION_N_ELEM);
 
 static void HandleFunction(void) {
+#ifdef ENABLE_RAW_DCS
+    if (gDcsLearn.active && !gDcsLearn.locked)
+        return;
+#endif
     HandleFunction_fn_table[gCurrentFunction]();
 }
 
@@ -566,7 +576,11 @@ static void DualwatchAlternate(void) {
 }
 
 static void CheckRadioInterrupts(void) {
-    if (SCANNER_IsScanning())
+    if (SCANNER_IsScanning()
+#ifdef ENABLE_RAW_DCS
+        && !(gDcsLearn.active && gDcsLearn.locked)
+#endif
+    )
         return;
 
     while (BK4819_ReadRegister(BK4819_REG_0C) & 1u) { // BK chip interrupt request
@@ -722,6 +736,12 @@ static void CheckRadioInterrupts(void) {
 
 
 void APP_EndTransmission(bool inmediately) {
+#ifdef ENABLE_RAW_DCS
+    if (gRawTransmitting) {
+        RAW_StopTx();
+        return;
+    }
+#endif
     // back to RX mode
     RADIO_SendEndOfTransmission();
     if (gMonitor) {
@@ -738,6 +758,10 @@ void APP_EndTransmission(bool inmediately) {
 #ifdef ENABLE_VOX
 static void HandleVox(void)
 {
+#ifdef ENABLE_RAW_DCS
+    if (gDcsLearn.active || gTxVfo->freq_config_TX.CodeType == CODE_TYPE_RAW_DIGITAL)
+        return;
+#endif
 #ifdef ENABLE_DTMF_CALLING
     if (gSetting_KILLED)
         return;
@@ -1547,6 +1571,15 @@ if (gAlarmState == ALARM_STATE_TXALARM || gAlarmState == ALARM_STATE_TX1750) {
 
 
 static void ProcessKey(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld) {
+#ifdef ENABLE_RAW_DCS
+    /* Keep physical-release handling ahead of ordinary TX/DTMF key routing.
+     * Saved RAW channels and the learner accept manual PTT only.
+     */
+    if (gRawTransmitting) {
+        RAW_ProcessKeys(Key, bKeyPressed, bKeyHeld);
+        goto Skip; /* Keep original deferred saves/reload/display finalization. */
+    }
+#endif
     if (Key == KEY_EXIT && !BACKLIGHT_IsOn() &&
         gEeprom.BACKLIGHT_TIME > 0) {    // just turn the light on for now so the user can see what's what
         BACKLIGHT_TurnOn();
@@ -1709,6 +1742,15 @@ static void ProcessKey(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld) {
         }
     }
 
+#ifdef ENABLE_RAW_DCS
+    /* Learner UI respects the original key-lock and key-release bookkeeping. */
+    if (gDcsLearn.active ||
+        (Key == KEY_PTT && gTxVfo->freq_config_TX.CodeType == CODE_TYPE_RAW_DIGITAL &&
+         gScreenToDisplay == DISPLAY_MAIN)) {
+        RAW_ProcessKeys(Key, bKeyPressed, bKeyHeld);
+        goto Skip;
+    }
+#endif
     if (Key <= KEY_9 || Key == KEY_F) {
         if (gScanStateDir != SCAN_OFF || gCssBackgroundScan) {    // FREQ/CTCSS/DCS scanning
 #ifdef    ENABLE_WARNING
