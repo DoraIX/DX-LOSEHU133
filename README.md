@@ -34,6 +34,8 @@ ChatGPT 完成代码实现、移植、测试和文档。AI 参与不代表 OpenA
 
 ## 构建
 
+再次开发前请先阅读 [AGENTS.md](AGENTS.md)、[开发交接](docs/开发交接.md)、[构建与发布](docs/构建与发布.md) 和 [修改记录](CHANGELOG.md)。这些文档用于让后续 Agent 从 GitHub 接续，不需要依赖此前聊天记录。
+
 基础提交：`d4e88bc7de9c87e9b6305ab5beead6b3c346c439`。建议 ARM GNU 13.2.Rel1（GCC13.2.1），Python3和crcmod。
 
 ```sh

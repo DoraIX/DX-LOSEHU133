@@ -8,3 +8,4 @@ firmware
 # DX LOSEHU133 generated build/test outputs; publish firmware via Releases.
 /DX-LOSEHU133.bin
 __pycache__/
+.venv/
